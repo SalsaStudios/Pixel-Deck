@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23D2B48C'/%3E%3Cstop offset='50%25' stop-color='%238B4513'/%3E%3Cstop offset='100%25' stop-color='%233E2723'/%3E%3C/linearGradient%3E%3CclipPath id='c'%3E%3Ccircle cx='50' cy='50' r='50'/%3E%3C/clipPath%3E%3C/defs%3E%3Cg clip-path='url(%23c)'%3E%3Ccircle cx='50' cy='50' r='50' fill='%23F5EFE6'/%3E%3Cpath d='M0 55 Q 25 35, 50 55 T 100 55 L 100 100 L 0 100 Z' fill='url(%23g)'/%3E%3C/g%3E%3C/svg%3E">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#777777" />
+  <title>Pixel Deck</title>
+ 
+  <style>
+    :root {
+      --ink: #202124;
+      --panel: #fff;
+      --dock-top: #b9b9b9;
+      --dock-mid: #858585;
+      --dock-bottom: #666;
+      --green: #55ef35;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; min-height: 100%; margin: 0; }
+    body {
+      min-height: 100vh;
+      overflow: hidden;
+      font-family: Arial, Helvetica, sans-serif;
+      color: var(--ink);
+      background: linear-gradient(135deg, #f0c99c 0%, #d5a374 26%, #a66e46 54%, #75472f 76%, #48291d 100%);
+    }
+    .wallpaper-waves { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+    .welcome {
+      position: fixed; inset: 0 0 90px; display: grid; place-items: center;
+      z-index: 1; pointer-events: none;
+    }
+    .welcome-inner { text-align: center; padding: 28px; color: rgba(65,39,25,.78); text-shadow: 0 1px 0 rgba(255,255,255,.2); }
+    .welcome h1 { margin: 0 0 8px; font-size: clamp(30px,5vw,58px); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .welcome p { margin: 0; font-size: 14px; letter-spacing: .15em; text-transform: uppercase; }
+
+    .dock {
+      position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; height: 62px;
+      display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(180deg, #aaa 0%, #888 18%, #747474 58%, #656565 100%);
+      border: 3px solid #3f3f3f; border-bottom: 0;
+      box-shadow: inset 0 2px 0 rgba(255,255,255,.65), inset 0 -4px 0 rgba(0,0,0,.18), 0 -2px 8px rgba(0,0,0,.16);
+    }
+
+    .dock::before { content: ""; position: absolute; inset: 5px 7px 0; border: 1px solid rgba(255,255,255,.18); border-bottom: 0; pointer-events: none; }
+    .dock-items { display: flex; align-items: center; justify-content: center; gap: clamp(22px,4.5vw,64px); width: min(100%,460px); padding: 0 18px; }
+    .dock-button {
+      appearance: none; border: 0; background: transparent; width: 58px; height: 58px; padding: 6px;
+      display: grid; place-items: center; cursor: pointer; border-radius: 8px; position: relative;
+      transition: transform .12s ease, background .12s ease; color: #f4f0e7;
+    }
+    .dock-button:hover, .dock-button:focus-visible { background: rgba(255,255,255,.19); transform: translateY(-3px); outline: 2px solid rgba(255,255,255,.55); outline-offset: 1px; }
+    .dock-button:active { transform: translateY(0); }
+    .dock-button svg { width: 46px; height: 46px; image-rendering: pixelated; filter: drop-shadow(1px 2px 0 rgba(0,0,0,.35)); }
+    .dock-button.alien-button { cursor: default; }
+    .dock-button.alien-button:hover { background: transparent; transform: none; outline: none; }
+    .dock-button.alien-button svg { width: 57px; height: 48px; }
+    .tooltip { position: absolute; bottom: 64px; left: 50%; transform: translateX(-50%); background: #282828; color: #fff; border: 1px solid #aaa; padding: 5px 8px; font: 11px monospace; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s ease; }
+    .dock-button:hover .tooltip { opacity: 1; }
+
+    .panel {
+      position: fixed; z-index: 20; left: 50%; bottom: 102px; transform: translate(-50%,10px);
+      width: min(820px,calc(100vw - 28px)); max-height: min(76vh,680px); overflow: auto;
+      padding: 24px; background: rgba(255,255,255,.98); border: 2px solid #4b4036; border-radius: 12px;
+      box-shadow: 0 12px 34px rgba(0,0,0,.35), inset 0 0 0 2px rgba(255,255,255,.65);
+      opacity: 0; visibility: hidden; transition: opacity .14s ease, transform .14s ease, visibility .14s;
+    }
+    .panel.open { opacity: 1; visibility: visible; transform: translate(-50%,0); }
+    .panel-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; }
+    .panel h2 { margin: 0; font-size: 18px; letter-spacing: .04em; }
+    .panel-tools { display: flex; align-items: center; gap: 8px; }
+    .close-button, .fullscreen-button { border: 1px solid #aaa; background: #f4f4f4; border-radius: 7px; min-width: 34px; height: 34px; padding: 0 9px; cursor: pointer; color: #444; }
+    .close-button { border-radius: 50%; width: 34px; padding: 0; font-size: 20px; line-height: 1; }
+    .fullscreen-button { font-size: 18px; font-weight: 700; }
+    .fullscreen-button:hover, .close-button:hover { background: #e8eaed; }
+    .panel.search-fullscreen {
+      z-index: 50; inset: 0; left: 0; bottom: auto; transform: none;
+      width: 100vw; height: 100vh; height: 100dvh; max-height: none;
+      border: 0; border-radius: 0; padding: clamp(16px, 3vw, 40px);
+    }
+    .panel.search-fullscreen.open { transform: none; }
+    .panel.search-fullscreen .search-home { min-height: calc(100% - 52px); }
+       .panel.search-fullscreen .search-results-wrap {
+      max-width: 100% !important;
+      width: 100%;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+    .panel.search-fullscreen #embeddedSearch,
+    .panel.search-fullscreen #embeddedSearch > div {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+    .panel.search-fullscreen #embeddedSearch iframe {
+      height: calc(100vh - 180px) !important;
+      flex: 1;
+    }
+
+    /* Google-inspired search page. Results are embedded on this page when a CSE ID is added. */
+    .search-home { min-height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px 6px 22px; }
+    .google-word { font-size: clamp(48px,8vw,76px); font-weight: 600; letter-spacing: -5px; line-height: 1.1; margin: 0 0 24px; font-family: Arial, Helvetica, sans-serif; }
+    .google-word .g-blue { color: #4285f4; } .google-word .g-red { color: #ea4335; } .google-word .g-yellow { color: #fbbc05; } .google-word .g-green { color: #34a853; }
+    .search-caption { font-size: 13px; color: #6b7280; margin: -12px 0 22px; }
+    .search-form { width: min(100%,620px); min-height: 48px; border: 1px solid #dadce0; border-radius: 26px; padding: 5px 7px 5px 17px; display: flex; align-items: center; gap: 11px; box-shadow: 0 1px 4px rgba(32,33,36,.16); background: #fff; }
+    .search-form:focus-within { box-shadow: 0 1px 6px rgba(32,33,36,.28); }
+    .search-form svg { width: 20px; height: 20px; flex: 0 0 auto; color: #9aa0a6; }
+    .search-form input { border: 0; outline: 0; flex: 1; min-width: 0; font-size: 16px; color: #202124; background: transparent; }
+    .search-form button { border: 0; border-radius: 20px; background: #4285f4; color: white; padding: 9px 17px; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .search-form button:hover { background: #3367d6; }
+    .search-actions { display: flex; gap: 12px; margin-top: 22px; }
+    .search-actions button { border: 1px solid #f8f9fa; background: #f8f9fa; color: #3c4043; border-radius: 4px; padding: 10px 16px; font-size: 14px; cursor: pointer; }
+    .search-actions button:hover { border-color: #dadce0; box-shadow: 0 1px 1px rgba(0,0,0,.1); }
+    .search-results-wrap { width: min(100%, 680px); margin-top: 26px; border-top: 1px solid #eee; padding-top: 14px; }
+    .search-note { margin: 10px auto 0; max-width: 620px; color: #666; font-size: 12px; line-height: 1.5; text-align: center; }
+    .search-status { min-height: 20px; margin: 12px auto 0; max-width: 620px; color: #5f6368; font-size: 13px; line-height: 1.5; text-align: center; }
+    .search-note code { background: #f1f3f4; padding: 2px 4px; border-radius: 3px; }
+    .search-ready { display: none; }
+    .gsc-control-cse { padding: 0 !important; border: 0 !important; background: transparent !important; }
+    .gsc-control-cse .gsc-table-result, .gsc-control-cse .gsc-result { font-family: Arial, sans-serif !important; }
+    .gsc-control-cse .gsc-input-box { border-radius: 22px !important; border-color: #dadce0 !important; }
+    .gsc-control-cse .gsc-search-button-v2 { background: #4285f4 !important; border-color: #4285f4 !important; border-radius: 4px !important; }
+    .gsc-control-cse .gsc-webResult.gsc-result { border-color: #eee !important; background: transparent !important; }
+
+    .game-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .game-card { padding: 14px; border: 1px solid #dadce0; border-radius: 8px; background: #fff; }
+    .game-card h3 { margin: 0 0 6px; font-size: 15px; }
+    .game-card p { margin: 0 0 12px; color: #5f6368; font-size: 13px; line-height: 1.5; }
+    .game-link, .action-button { display: inline-flex; align-items: center; justify-content: center; border: 1px solid #dadce0; border-radius: 5px; background: #f8f9fa; color: #202124; padding: 9px 12px; font-weight: 600; text-decoration: none; cursor: pointer; }
+    .game-link:hover, .action-button:hover { background: #f1f3f4; }
+    .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid #eee; font-size: 14px; }
+    .settings-row input { width: 18px; height: 18px; accent-color: #666; }
+    .engine-setup { margin-top: 16px; padding: 14px; border: 1px solid #dadce0; border-radius: 8px; background: #fafafa; }
+    .engine-setup label { display: block; margin-bottom: 7px; font-size: 13px; font-weight: 700; }
+    .engine-setup-row { display: flex; gap: 8px; }
+    .engine-setup input { flex: 1; min-width: 0; border: 1px solid #c7c7c7; border-radius: 5px; padding: 10px; font: 14px Arial, sans-serif; }
+    .engine-setup button { border: 1px solid #555; border-radius: 5px; padding: 9px 13px; background: #666; color: #fff; font-weight: 700; cursor: pointer; }
+    .engine-setup button:hover { background: #4f4f4f; }
+    .engine-setup-status { min-height: 18px; margin: 9px 0 0; font-size: 12px; color: #555; line-height: 1.45; }
+    .small-note { font-size: 12px; color: #6b7280; line-height: 1.5; margin: 12px 0 0; }
+    @media (max-width: 560px) {
+      .dock { height: 80px; } .dock-items { gap: 15px; } .dock-button { width: 52px; height: 54px; }
+      .dock-button svg { width: 41px; height: 41px; } .dock-button.alien-button svg { width: 52px; }
+      .panel { padding: 16px; bottom: 91px; max-height: 78vh; }
+      .panel.search-fullscreen { inset: 0; bottom: auto; width: 100vw; height: 100vh; height: 100dvh; max-height: none; padding: 14px; }
+      .game-list { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; } }
+    /* ...all your existing CSS rules are above this... */
+
+  /* Full-screen mode for the embedded search browser */
+  #embeddedBrowserBox.results-fullscreen {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    margin: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    z-index: 9999 !important;
+    display: flex;
+    flex-direction: column;
+  }
+
+  #embeddedBrowserBox.results-fullscreen #resultsFrame {
+    flex: 1;
+    height: 100% !important;
+  }
+  
+  
+  </style>
+</head>
+<body>
+  <svg class="wallpaper-waves" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="waveLight" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6d3a8" stop-opacity=".76"/><stop offset="1" stop-color="#bd8256" stop-opacity=".12"/></linearGradient>
+      <linearGradient id="waveMid" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9a477" stop-opacity=".52"/><stop offset="1" stop-color="#75452c" stop-opacity=".35"/></linearGradient>
+      <linearGradient id="waveDark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a66d45" stop-opacity=".24"/><stop offset="1" stop-color="#321b13" stop-opacity=".42"/></linearGradient>
+    </defs>
+    <path d="M-80 90 C180 220 150 20 410 70 S670 230 900 120 S1200 -30 1690 65 L1690 220 C1300 150 1190 360 900 260 S520 160 300 300 S30 340 -80 250Z" fill="url(#waveLight)"/>
+    <path d="M-100 300 C130 430 260 170 500 240 S760 420 1010 300 S1370 120 1700 240 L1700 410 C1360 330 1190 530 960 440 S580 300 380 470 S80 530 -100 440Z" fill="url(#waveMid)"/>
+    <path d="M-120 520 C100 640 260 390 500 450 S770 650 1030 520 S1370 350 1710 470 L1710 650 C1360 560 1200 780 960 670 S570 540 350 700 S60 760 -120 670Z" fill="url(#waveDark)"/>
+    <path d="M-100 760 C120 860 280 640 520 690 S770 870 1040 750 S1390 580 1700 700 L1700 930 L-100 930Z" fill="#3b2117" fill-opacity=".18"/>
+  </svg>
+
+<main class="welcome" aria-label="Home screen"><div class="welcome-inner"><h1>Pixel Deck</h1><p>Beta V0.23</p></div></main>
+  <div class="welcome-inner">
+    <p style="margin-top: 7px; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; opacity: 0.75;">© 2026 Salsa Studios</p>
+  </div>
+</main>
+
+  <section class="panel" id="searchPanel" aria-labelledby="searchTitle" aria-hidden="true">
+    <div class="panel-header">
+      <h2 id="searchTitle">SEARCH</h2>
+      <div class="panel-tools">
+        <button class="fullscreen-button" id="toggleSearchFullscreen" type="button" aria-label="Make search full screen" aria-pressed="false" title="Full screen">⛶</button>
+        <button class="close-button" type="button" aria-label="Close panel" data-close>×</button>
+      </div>
+    </div>
+    <div class="search-home" id="searchHome">
+      <div class="google-word" aria-label="Google-style search"><span class="g-blue">G</span><span class="g-red">o</span><span class="g-yellow">o</span><span class="g-blue">g</span><span class="g-green">l</span><span class="g-red">e</span></div>
+      <p class="search-caption">Search the web</p>
+      <form class="search-form" id="searchForm" role="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="searchInput" type="search" placeholder="Search the web" aria-label="Search the web" autocomplete="off" />
+        <button type="submit">Search</button>
+      </form>
+      <div class="search-actions">
+        <button type="submit" form="searchForm">Search</button>
+        <button type="button" id="luckyButton">I'm Feeling Lucky</button>
+      </div>
+      <div class="search-results-wrap">
+        <div id="embeddedSearch" aria-live="polite"></div>
+        <div id="searchSetup" class="search-note"></div>
+        <div id="searchStatus" class="search-status" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="settingsPanel" aria-labelledby="settingsTitle" aria-hidden="true">
+    <div class="panel-header"><h2 id="settingsTitle">SETTINGS</h2><button class="close-button" type="button" aria-label="Close panel" data-close>×</button></div>
+    <div class="settings-row"><label for="showWelcome">Show homepage title</label><input id="showWelcome" type="checkbox" checked /></div>
+    <div class="settings-row"><label for="reducedMotion">Reduce animations</label><input id="reducedMotion" type="checkbox" /></div>
+     <div class="settings-row">
+      <label for="wallpaperUpload">Custom wallpaper</label>
+      <input id="wallpaperUpload" type="file" accept="image/*" style="max-width: 170px; font-size: 12px;" />
+    </div>
+    <div class="settings-row" id="resetWallpaperRow" style="display: none;">
+      <span>Default wave background</span>
+      <button id="resetWallpaperBtn" type="button" style="padding: 4px 10px; cursor: pointer; border-radius: 4px; border: 1px solid #d9a477; background: #221510; color: #f6d3a8; font-size: 12px;">Reset</button>
+    </div>
+
+  </section>
+
+  <nav class="dock" aria-label="Bottom navigation"><div class="dock-items">
+    <button class="dock-button" type="button" data-panel="searchPanel" aria-label="Open search" aria-expanded="false"><span class="tooltip">SEARCH</span>
+      <svg viewBox="0 0 48 48" role="img" aria-hidden="true" shape-rendering="crispEdges"><circle cx="24" cy="24" r="19" fill="none" stroke="#f7f1e7" stroke-width="4"/><path d="M5 24h38M24 5v38M11 12h26M11 36h26M12 7c8 9 8 25 0 34M36 7c-8 9-8 25 0 34" fill="none" stroke="#f7f1e7" stroke-width="2.5"/></svg>
+    </button>
+    <div class="dock-button alien-button" role="img" aria-label="Green pixel Space Invaders alien"><svg viewBox="0 0 44 32" aria-hidden="true" shape-rendering="crispEdges"><g fill="#000" transform="translate(1 1)"><path d="M5 0h5v4h5v4h14V4h5V0h5v10h4v18h-8v-5h-5v5H14v-5H9v5H1V10h4z"/></g><g fill="#55ef35"><path d="M6 1h5v4h5v4h12V5h5V1h5v9h4v17h-7v-5h-5v5H15v-5h-5v5H3V10h3z"/><rect x="12" y="14" width="4" height="4" fill="#101010"/><rect x="28" y="14" width="4" height="4" fill="#101010"/></g><g fill="#000"><rect x="2" y="27" width="5" height="4"/><rect x="11" y="27" width="5" height="4"/><rect x="29" y="27" width="5" height="4"/><rect x="38" y="27" width="4" height="4"/></g></svg></div>
+    <button class="dock-button" type="button" data-panel="settingsPanel" aria-label="Open settings" aria-expanded="false"><span class="tooltip">SETTINGS</span>
+      <svg viewBox="0 0 48 48" role="img" aria-hidden="true" shape-rendering="crispEdges"><path d="M19 3h10l2 6 5 2 5-3 6 8-4 5v6l4 5-6 8-6-3-5 2-2 6H19l-2-6-5-2-5 3-6-8 4-5v-6l-4-5 6-8 6 3 5-2z" fill="#f7f1e7" stroke="#252525" stroke-width="2"/><circle cx="24" cy="24" r="8" fill="#777" stroke="#252525" stroke-width="3"/></svg>
+    </button>
+  </div></nav>
+
+  <script>
+    const panels = [...document.querySelectorAll('.panel')];
+    const panelButtons = [...document.querySelectorAll('[data-panel]')];
+    const searchPanel = document.getElementById('searchPanel');
+    const fullscreenButton = document.getElementById('toggleSearchFullscreen');
+    const searchForm = document.getElementById('searchForm');
+    const searchInput = document.getElementById('searchInput');
+    const searchStatus = document.getElementById('searchStatus');
+    const luckyButton = document.getElementById('luckyButton');
+    const embeddedSearch = document.getElementById('embeddedSearch');
+
+    function setSearchFullscreen(enabled) {
+      if (!searchPanel || !fullscreenButton) return;
+      searchPanel.classList.toggle('search-fullscreen', enabled);
+      fullscreenButton.setAttribute('aria-pressed', String(enabled));
+      fullscreenButton.textContent = enabled ? '⤢' : '⛶';
+    }
+
+    function closePanels() {
+      setSearchFullscreen(false);
+      panels.forEach(panel => {
+        panel.classList.remove('open');
+        panel.setAttribute('aria-hidden', 'true');
+      });
+      panelButtons.forEach(button => button.setAttribute('aria-expanded', 'false'));
+    }
+
+    if (fullscreenButton) {
+      fullscreenButton.addEventListener('click', () => {
+        setSearchFullscreen(!searchPanel.classList.contains('search-fullscreen'));
+      });
+    }
+          function runSearch(isLucky = false) {
+      const query = searchInput.value.trim();
+      if (!query) {
+        if (searchStatus) searchStatus.textContent = 'Type something in the search bar first.';
+        searchInput.focus();
+        return;
+      }
+
+      if (searchStatus) searchStatus.textContent = 'Showing results for "' + query + '"';
+
+      const googleEmbedUrl = new URL('https://google.com');
+      googleEmbedUrl.searchParams.set('igu', '1');
+      googleEmbedUrl.searchParams.set('q', query);
+      if (isLucky) googleEmbedUrl.searchParams.set('btnI', 'I');
+
+      const bingUrl = new URL('https://bing.com');
+      bingUrl.searchParams.set('q', query);
+
+      if (embeddedSearch) {
+        embeddedSearch.innerHTML =
+          '<div id="embeddedBrowserBox" style="margin-top: 12px; border: 2px solid #555; border-radius: 6px; overflow: hidden; background: #fff;">' +
+            '<div style="background: #222; color: #fff; padding: 6px 10px; font-size: 12px; display: flex; gap: 6px; align-items: center;">' +
+              '<button id="frameBackBtn" type="button" title="Back to results" style="padding: 4px 8px; cursor: pointer; border-radius: 4px; border: 1px solid #555; background: #333; color: #fff; font-weight: bold;">←</button>' +
+              '<button id="frameForwardBtn" type="button" title="Forward" style="padding: 4px 8px; cursor: pointer; border-radius: 4px; border: 1px solid #555; background: #333; color: #fff; font-weight: bold;">→</button>' +
+              '<button id="frameReloadBtn" type="button" title="Reload / Home Results" style="padding: 4px 8px; cursor: pointer; border-radius: 4px; border: 1px solid #555; background: #333; color: #fff; font-weight: bold;">↻</button>' +
+              '<input id="frameUrlInput" type="text" value="' + googleEmbedUrl.toString() + '" style="flex: 1; padding: 4px 8px; border-radius: 4px; border: 1px solid #555; font-size: 12px;" />' +
+              '<button id="frameGoBtn" type="button" style="padding: 4px 10px; cursor: pointer; border-radius: 4px; border: 0; background: #4285f4; color: #fff; font-weight: bold;">Go</button>' +
+              '<button id="switchEngineBtn" type="button" style="padding: 4px 8px; cursor: pointer; border-radius: 4px; border: 1px solid #555; background: #333; color: #7dd3fc;">Bing</button>' +
+              '<button id="frameFullscreenBtn" type="button" title="Toggle Fullscreen" style="padding: 4px 8px; cursor: pointer; border-radius: 4px; border: 1px solid #555; background: #333; color: #fff; font-weight: bold;">⛶</button>' +
+            '</div>' +
+            '<iframe id="resultsFrame" src="' + googleEmbedUrl.toString() + '" style="width: 100%; height: 480px; border: none; display: block;" title="Search Results"></iframe>' +
+          '</div>';
+
+        const browserBox = document.getElementById('embeddedBrowserBox');
+        const frameBackBtn = document.getElementById('frameBackBtn');
+        const frameForwardBtn = document.getElementById('frameForwardBtn');
+        const frameReloadBtn = document.getElementById('frameReloadBtn');
+        const frameUrlInput = document.getElementById('frameUrlInput');
+        const frameGoBtn = document.getElementById('frameGoBtn');
+        const switchEngineBtn = document.getElementById('switchEngineBtn');
+        const frameFullscreenBtn = document.getElementById('frameFullscreenBtn');
+        const resultsFrame = document.getElementById('resultsFrame');
+
+        // Track URLs visited via toolbar so Back/Forward always has a fallback
+        const urlHistory = [googleEmbedUrl.toString()];
+        let historyIndex = 0;
+
+        function loadCustomUrl(urlToLoad, recordHistory = true) {
+          let nextUrl = (typeof urlToLoad === 'string' ? urlToLoad : frameUrlInput.value).trim();
+          if (!nextUrl) return;
+          if (!/^https?:\/\//i.test(nextUrl)) nextUrl = 'https://' + nextUrl;
+          frameUrlInput.value = nextUrl;
+          resultsFrame.src = nextUrl;
+
+          if (recordHistory) {
+            urlHistory.splice(historyIndex + 1);
+            urlHistory.push(nextUrl);
+            historyIndex = urlHistory.length - 1;
+          }
+        }
+
+        frameBackBtn.addEventListener('click', () => {
+          if (historyIndex > 0) {
+            historyIndex--;
+            loadCustomUrl(urlHistory[historyIndex], false);
+          } else {
+            // Steps back inside the iframe's own browser history
+            window.history.back();
+          }
+        });
+
+        frameForwardBtn.addEventListener('click', () => {
+          if (historyIndex < urlHistory.length - 1) {
+            historyIndex++;
+            loadCustomUrl(urlHistory[historyIndex], false);
+          } else {
+            window.history.forward();
+          }
+        });
+
+        frameReloadBtn.addEventListener('click', () => {
+          // Reloads the current URL in the address bar (great for snapping back to search results)
+          loadCustomUrl(frameUrlInput.value, false);
+        });
+
+        frameGoBtn.addEventListener('click', () => loadCustomUrl());
+        frameUrlInput.addEventListener('keydown', e => {
+          if (e.key === 'Enter') { e.preventDefault(); loadCustomUrl(); }
+        });
+
+        switchEngineBtn.addEventListener('click', () => {
+          const isCurrentlyGoogle = resultsFrame.src.includes('google.com');
+          const next = isCurrentlyGoogle ? bingUrl.toString() : googleEmbedUrl.toString();
+          switchEngineBtn.textContent = isCurrentlyGoogle ? 'Google' : 'Bing';
+          loadCustomUrl(next);
+        });
+
+        function toggleResultsFullscreen(forceState) {
+          const isFull = typeof forceState === 'boolean'
+            ? forceState
+            : !browserBox.classList.contains('results-fullscreen');
+          browserBox.classList.toggle('results-fullscreen', isFull);
+          frameFullscreenBtn.textContent = isFull ? '⤢' : '⛶';
+        }
+
+        frameFullscreenBtn.addEventListener('click', () => toggleResultsFullscreen());
+
+        document.addEventListener('keydown', e => {
+          if (e.key === 'Escape' && browserBox.classList.contains('results-fullscreen')) {
+            e.stopImmediatePropagation();
+            toggleResultsFullscreen(false);
+          }
+        }, true);
+      }
+    }
+
+    if (searchForm) {
+      searchForm.addEventListener('submit', event => {
+        event.preventDefault();
+        runSearch(false);
+      });
+    }
+
+    if (luckyButton) {
+      luckyButton.addEventListener('click', () => runSearch(true));
+    }
+
+    panelButtons.forEach(button => button.addEventListener('click', () => {
+      const target = document.getElementById(button.dataset.panel);
+      if (!target) return;
+      const wasOpen = target.classList.contains('open');
+      closePanels();
+      if (!wasOpen) {
+        target.classList.add('open');
+        target.setAttribute('aria-hidden', 'false');
+        button.setAttribute('aria-expanded', 'true');
+      }
+    }));
+
+    document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', closePanels));
+
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && searchPanel && searchPanel.classList.contains('search-fullscreen')) {
+        setSearchFullscreen(false);
+      } else if (event.key === 'Escape') {
+        closePanels();
+      }
+    });
+
+    const showWelcome = document.getElementById('showWelcome');
+    if (showWelcome) {
+      showWelcome.addEventListener('change', event => {
+        const welcome = document.querySelector('.welcome');
+        if (welcome) welcome.style.display = event.target.checked ? 'grid' : 'none';
+      });
+    }
+    const reducedMotion = document.getElementById('reducedMotion');
+    if (reducedMotion) {
+      reducedMotion.addEventListener('change', event => {
+        document.querySelectorAll('*').forEach(element => {
+          element.style.transitionDuration = event.target.checked ? '0ms' : '';
+        });
+      });
+    }
+        // --- Custom Wallpaper Uploader ---
+    const wallpaperUpload = document.getElementById('wallpaperUpload');
+    const resetWallpaperRow = document.getElementById('resetWallpaperRow');
+    const resetWallpaperBtn = document.getElementById('resetWallpaperBtn');
+    const wallpaperWaves = document.querySelector('.wallpaper-waves');
+
+    function applyCustomWallpaper(dataUrl) {
+      if (!dataUrl) {
+        document.body.style.backgroundImage = '';
+        document.body.style.backgroundSize = '';
+        document.body.style.backgroundPosition = '';
+        document.body.style.backgroundAttachment = '';
+        if (wallpaperWaves) wallpaperWaves.style.display = '';
+        if (resetWallpaperRow) resetWallpaperRow.style.display = 'none';
+        return;
+      }
+
+      document.body.style.backgroundImage = `url("${dataUrl}")`;
+      document.body.style.backgroundSize = 'cover';
+      document.body.style.backgroundPosition = 'center';
+      document.body.style.backgroundAttachment = 'fixed';
+      if (wallpaperWaves) wallpaperWaves.style.display = 'none';
+      if (resetWallpaperRow) resetWallpaperRow.style.display = 'flex';
+    }
+
+    // Load saved wallpaper automatically on startup
+    const savedWallpaper = localStorage.getItem('PixelDeckCustomWallpaper');
+    if (savedWallpaper) {
+      applyCustomWallpaper(savedWallpaper);
+    }
+
+    if (wallpaperUpload) {
+      wallpaperUpload.addEventListener('change', event => {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const dataUrl = e.target.result;
+          applyCustomWallpaper(dataUrl);
+          try {
+            localStorage.setItem('PixelDeckCustomWallpaper', dataUrl);
+          } catch (err) {
+            alert('Wallpaper applied! Note: Image is too large to stay saved after closing the tab (keep files under ~3MB for auto-save).');
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    if (resetWallpaperBtn) {
+      resetWallpaperBtn.addEventListener('click', () => {
+        localStorage.removeItem('PixelDeckCustomWallpaper');
+        if (wallpaperUpload) wallpaperUpload.value = '';
+        applyCustomWallpaper(null);
+      });
+    }
+
+  </script>
+</body>
+</html>
