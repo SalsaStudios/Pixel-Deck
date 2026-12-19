@@ -140,6 +140,8 @@
     .small-note { font-size: 12px; color: #6b7280; line-height: 1.5; margin: 12px 0 0; }
     #pongArea { margin-top: 16px; text-align: center; }
     #pongCanvas { display: block; width: 100%; max-width: 600px; margin: 0 auto; background: #111; border-radius: 6px; }
+    #pongArea:fullscreen { margin: 0; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    #pongArea:fullscreen #pongCanvas { width: min(100vw, calc((100vh - 60px) * 600 / 360)); max-width: none; }
     @media (max-width: 560px) {
       .dock { height: 80px; } .dock-items { gap: 15px; } .dock-button { width: 52px; height: 54px; }
       .dock-button svg { width: 41px; height: 41px; } .dock-button.alien-button svg { width: 52px; }
@@ -229,6 +231,10 @@
       </div>
     </div>
     <div id="pongArea" hidden>
+      <div>
+      <button class="action-button" id="pongRestart" type="button" style="margin-bottom: 10px;">↻ Restart</button>
+      <button class="action-button" id="pongFullscreen" type="button" style="margin-bottom: 10px;">⛶ Full screen</button>
+      </div>
       <canvas id="pongCanvas" width="600" height="360" aria-label="Pong game"></canvas>
     </div>
   </section>
@@ -546,9 +552,10 @@
 
     function moveComputer() {
       const middle = computer.y + PADDLE_H / 2;
+      // TODO(human): stop the shaking by only moving when the ball is far enough from the middle
 
       // ball is lower than the paddle: move down
-      if (ball.y > middle) {
+      if (ball.y > middle + 12) {
         computer.y += COMPUTER_SPEED;
       }
 
@@ -621,6 +628,18 @@
         pongStarted = true;
         pongLoop();
       }
+    });
+
+    // Restart does the same thing as pressing Play again
+    document.getElementById('pongRestart').addEventListener('click', event => {
+      event.currentTarget.blur();
+      document.getElementById('playPong').click();
+    });
+
+    document.getElementById('pongFullscreen').addEventListener('click', event => {
+      event.currentTarget.blur();
+      if (document.fullscreenElement) document.exitFullscreen();
+      else pongArea.requestFullscreen();
     });
 
     document.addEventListener('keydown', event => {
