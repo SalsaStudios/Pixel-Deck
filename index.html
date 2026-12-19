@@ -739,7 +739,9 @@
 
     function addScore(lines) {
       // TODO(human): add points to tetrisScore based on how many lines were cleared
+          tetrisScore += lines * 50;
     }
+
 
     function lockPiece() {
       piece.cells.forEach((row, r) => row.forEach((filled, c) => {
