@@ -144,6 +144,8 @@
     #pongArea:fullscreen #pongCanvas { width: 100vw; height: 100vh; max-width: none; border-radius: 0; }
     #pongArea:fullscreen > div { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); white-space: nowrap; }
     #pongArea:fullscreen #pongCanvas.playing { cursor: none; }
+    #tetrisArea { margin-top: 16px; text-align: center; }
+    #tetrisCanvas { display: block; height: min(48vh, 480px); margin: 8px auto 0; background: #111; border-radius: 6px; }
     @media (max-width: 560px) {
       .dock { height: 80px; } .dock-items { gap: 15px; } .dock-button { width: 52px; height: 54px; }
       .dock-button svg { width: 41px; height: 41px; } .dock-button.alien-button svg { width: 52px; }
@@ -231,6 +233,15 @@
         <p>Move with W/S, the arrow keys or the mouse. First to 5 wins.</p>
         <button class="action-button" id="playPong" type="button">Play</button>
       </div>
+      <div class="game-card">
+        <h3>Tetris</h3>
+        <p>Left and right move, up rotates, down drops faster, Space drops all the way.</p>
+        <button class="action-button" id="playTetris" type="button">Play</button>
+      </div>
+    </div>
+    <div id="tetrisArea" hidden>
+      <div>Score: <strong id="tetrisScore">0</strong></div>
+      <canvas id="tetrisCanvas" width="240" height="480" aria-label="Tetris game"></canvas>
     </div>
     <div id="pongArea" hidden>
       <div>
@@ -555,7 +566,7 @@
 
     function moveComputer() {
       const middle = computer.y + PADDLE_H / 2;
-      // TODO(human): stop the shaking by only moving when the ball is far enough from the middle
+      // only move when the ball is far enough from the middle, to stop shaking
 
       // ball is lower than the paddle: move down
       if (ball.y > middle + 12) {
@@ -620,13 +631,14 @@
 
     function pongLoop() {
       // The game pauses while the Games panel is closed
-      if (gamesPanel.classList.contains('open') && !pongOver && !pongWaiting) updatePong();
+      if (gamesPanel.classList.contains('open') && !pongArea.hidden && !pongOver && !pongWaiting) updatePong();
       drawPong();
       requestAnimationFrame(pongLoop);
     }
 
     document.getElementById('playPong').addEventListener('click', event => {
       event.target.blur();
+      document.getElementById('tetrisArea').hidden = true;
       pongArea.hidden = false;
       player.score = computer.score = 0;
       player.y = computer.y = 145;
@@ -678,6 +690,150 @@
       const box = canvas.getBoundingClientRect();
       player.y = (event.clientY - box.top) * (canvas.height / box.height) - PADDLE_H / 2;
       keepOnScreen(player);
+    });
+
+
+    // --- Tetris ---
+    const tetrisArea = document.getElementById('tetrisArea');
+    const tetrisCanvas = document.getElementById('tetrisCanvas');
+    const tctx = tetrisCanvas.getContext('2d');
+
+    const COLS = 10;
+    const ROWS = 20;
+    const CELL = 24;
+    const DROP_TIME = 500; // milliseconds between drops
+
+    const SHAPES = [
+      { color: '#22d3ee', cells: [[1, 1, 1, 1]] },
+      { color: '#facc15', cells: [[1, 1], [1, 1]] },
+      { color: '#a855f7', cells: [[0, 1, 0], [1, 1, 1]] },
+      { color: '#55ef35', cells: [[0, 1, 1], [1, 1, 0]] },
+      { color: '#ef4444', cells: [[1, 1, 0], [0, 1, 1]] },
+      { color: '#3b82f6', cells: [[1, 0, 0], [1, 1, 1]] },
+      { color: '#fb923c', cells: [[0, 0, 1], [1, 1, 1]] }
+    ];
+
+    let board = [];
+    let piece = null;
+    let tetrisScore = 0;
+    let tetrisOver = false;
+    let tetrisStarted = false;
+    let lastDrop = 0;
+
+    function emptyRow() {
+      return Array(COLS).fill(0);
+    }
+
+    // would these cells hit a wall, the floor or another block?
+    function collides(cells, x, y) {
+      return cells.some((row, r) => row.some((filled, c) =>
+        filled && (x + c < 0 || x + c >= COLS || y + r >= ROWS || board[y + r][x + c])
+      ));
+    }
+
+    function newPiece() {
+      const shape = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+      piece = { cells: shape.cells, color: shape.color, x: 3, y: 0 };
+      if (collides(piece.cells, piece.x, piece.y)) tetrisOver = true;
+    }
+
+    function addScore(lines) {
+      // TODO(human): add points to tetrisScore based on how many lines were cleared
+    }
+
+    function lockPiece() {
+      piece.cells.forEach((row, r) => row.forEach((filled, c) => {
+        if (filled) board[piece.y + r][piece.x + c] = piece.color;
+      }));
+      // keep only the rows that still have a gap, then add empty rows on top
+      const kept = board.filter(row => row.some(cell => !cell));
+      const cleared = ROWS - kept.length;
+      while (kept.length < ROWS) kept.unshift(emptyRow());
+      board = kept;
+      if (cleared > 0) addScore(cleared);
+      newPiece();
+    }
+
+    function movePiece(dx, dy) {
+      if (collides(piece.cells, piece.x + dx, piece.y + dy)) return false;
+      piece.x += dx;
+      piece.y += dy;
+      return true;
+    }
+
+    function dropPiece() {
+      if (!movePiece(0, 1)) lockPiece();
+    }
+
+    function rotatePiece() {
+      const turned = piece.cells[0].map((_, c) => piece.cells.map(row => row[c]).reverse());
+      // if it doesn't fit, try nudging it away from a wall
+      const nudge = [0, -1, 1, -2, 2].find(n => !collides(turned, piece.x + n, piece.y));
+      if (nudge === undefined) return;
+      piece.cells = turned;
+      piece.x += nudge;
+    }
+
+    function drawCell(x, y, color) {
+      tctx.fillStyle = color;
+      tctx.fillRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2);
+    }
+
+    function drawTetris() {
+      tctx.clearRect(0, 0, tetrisCanvas.width, tetrisCanvas.height);
+      board.forEach((row, y) => row.forEach((color, x) => { if (color) drawCell(x, y, color); }));
+      piece.cells.forEach((row, r) => row.forEach((filled, c) => {
+        if (filled) drawCell(piece.x + c, piece.y + r, piece.color);
+      }));
+      document.getElementById('tetrisScore').textContent = tetrisScore;
+      if (tetrisOver) {
+        tctx.fillStyle = '#fff';
+        tctx.font = '28px monospace';
+        tctx.textAlign = 'center';
+        tctx.fillText('GAME OVER', tetrisCanvas.width / 2, tetrisCanvas.height / 2);
+      }
+    }
+
+    function tetrisActive() {
+      return gamesPanel.classList.contains('open') && !tetrisArea.hidden && !tetrisOver;
+    }
+
+    function tetrisLoop(time) {
+      if (tetrisActive() && time - lastDrop > DROP_TIME) {
+        dropPiece();
+        lastDrop = time;
+      }
+      drawTetris();
+      requestAnimationFrame(tetrisLoop);
+    }
+
+    document.getElementById('playTetris').addEventListener('click', event => {
+      event.target.blur();
+      pongArea.hidden = true;
+      tetrisArea.hidden = false;
+      board = Array.from({ length: ROWS }, emptyRow);
+      tetrisScore = 0;
+      tetrisOver = false;
+      lastDrop = performance.now();
+      newPiece();
+      tetrisCanvas.scrollIntoView({ block: 'nearest' });
+      if (!tetrisStarted) {
+        tetrisStarted = true;
+        requestAnimationFrame(tetrisLoop);
+      }
+    });
+
+    document.addEventListener('keydown', event => {
+      if (!tetrisStarted || !tetrisActive()) return;
+      if (event.key === 'ArrowLeft') movePiece(-1, 0);
+      else if (event.key === 'ArrowRight') movePiece(1, 0);
+      else if (event.key === 'ArrowDown') dropPiece();
+      else if (event.key === 'ArrowUp') rotatePiece();
+      else if (event.key === ' ') {
+        while (movePiece(0, 1));
+        lockPiece();
+      } else return;
+      event.preventDefault();
     });
 
   </script>
