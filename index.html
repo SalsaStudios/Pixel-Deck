@@ -52,8 +52,6 @@
     .dock-button:hover, .dock-button:focus-visible { background: rgba(255,255,255,.19); transform: translateY(-3px); outline: 2px solid rgba(255,255,255,.55); outline-offset: 1px; }
     .dock-button:active { transform: translateY(0); }
     .dock-button svg { width: 46px; height: 46px; image-rendering: pixelated; filter: drop-shadow(1px 2px 0 rgba(0,0,0,.35)); }
-    .dock-button.alien-button { cursor: default; }
-    .dock-button.alien-button:hover { background: transparent; transform: none; outline: none; }
     .dock-button.alien-button svg { width: 57px; height: 48px; }
     .tooltip { position: absolute; bottom: 64px; left: 50%; transform: translateX(-50%); background: #282828; color: #fff; border: 1px solid #aaa; padding: 5px 8px; font: 11px monospace; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s ease; }
     .dock-button:hover .tooltip { opacity: 1; }
@@ -140,6 +138,8 @@
     .engine-setup button:hover { background: #4f4f4f; }
     .engine-setup-status { min-height: 18px; margin: 9px 0 0; font-size: 12px; color: #555; line-height: 1.45; }
     .small-note { font-size: 12px; color: #6b7280; line-height: 1.5; margin: 12px 0 0; }
+    #pongArea { margin-top: 16px; text-align: center; }
+    #pongCanvas { display: block; width: 100%; max-width: 600px; margin: 0 auto; background: #111; border-radius: 6px; }
     @media (max-width: 560px) {
       .dock { height: 80px; } .dock-items { gap: 15px; } .dock-button { width: 52px; height: 54px; }
       .dock-button svg { width: 41px; height: 41px; } .dock-button.alien-button svg { width: 52px; }
@@ -219,6 +219,20 @@
     </div>
   </section>
 
+  <section class="panel" id="gamesPanel" aria-labelledby="gamesTitle" aria-hidden="true">
+    <div class="panel-header"><h2 id="gamesTitle">GAMES</h2><button class="close-button" type="button" aria-label="Close panel" data-close>×</button></div>
+    <div class="game-list">
+      <div class="game-card">
+        <h3>Pong</h3>
+        <p>Move with W/S, the arrow keys or the mouse. First to 5 wins.</p>
+        <button class="action-button" id="playPong" type="button">Play</button>
+      </div>
+    </div>
+    <div id="pongArea" hidden>
+      <canvas id="pongCanvas" width="600" height="360" aria-label="Pong game"></canvas>
+    </div>
+  </section>
+
   <section class="panel" id="settingsPanel" aria-labelledby="settingsTitle" aria-hidden="true">
     <div class="panel-header"><h2 id="settingsTitle">SETTINGS</h2><button class="close-button" type="button" aria-label="Close panel" data-close>×</button></div>
     <div class="settings-row"><label for="showWelcome">Show homepage title</label><input id="showWelcome" type="checkbox" checked /></div>
@@ -238,7 +252,7 @@
     <button class="dock-button" type="button" data-panel="searchPanel" aria-label="Open search" aria-expanded="false"><span class="tooltip">SEARCH</span>
       <svg viewBox="0 0 48 48" role="img" aria-hidden="true" shape-rendering="crispEdges"><circle cx="24" cy="24" r="19" fill="none" stroke="#f7f1e7" stroke-width="4"/><path d="M5 24h38M24 5v38M11 12h26M11 36h26M12 7c8 9 8 25 0 34M36 7c-8 9-8 25 0 34" fill="none" stroke="#f7f1e7" stroke-width="2.5"/></svg>
     </button>
-    <div class="dock-button alien-button" role="img" aria-label="Green pixel Space Invaders alien"><svg viewBox="0 0 44 32" aria-hidden="true" shape-rendering="crispEdges"><g fill="#000" transform="translate(1 1)"><path d="M5 0h5v4h5v4h14V4h5V0h5v10h4v18h-8v-5h-5v5H14v-5H9v5H1V10h4z"/></g><g fill="#55ef35"><path d="M6 1h5v4h5v4h12V5h5V1h5v9h4v17h-7v-5h-5v5H15v-5h-5v5H3V10h3z"/><rect x="12" y="14" width="4" height="4" fill="#101010"/><rect x="28" y="14" width="4" height="4" fill="#101010"/></g><g fill="#000"><rect x="2" y="27" width="5" height="4"/><rect x="11" y="27" width="5" height="4"/><rect x="29" y="27" width="5" height="4"/><rect x="38" y="27" width="4" height="4"/></g></svg></div>
+    <button class="dock-button alien-button" type="button" data-panel="gamesPanel" aria-label="Open games" aria-expanded="false"><span class="tooltip">GAMES</span><svg viewBox="0 0 44 32" aria-hidden="true" shape-rendering="crispEdges"><g fill="#000" transform="translate(1 1)"><path d="M5 0h5v4h5v4h14V4h5V0h5v10h4v18h-8v-5h-5v5H14v-5H9v5H1V10h4z"/></g><g fill="#55ef35"><path d="M6 1h5v4h5v4h12V5h5V1h5v9h4v17h-7v-5h-5v5H15v-5h-5v5H3V10h3z"/><rect x="12" y="14" width="4" height="4" fill="#101010"/><rect x="28" y="14" width="4" height="4" fill="#101010"/></g><g fill="#000"><rect x="2" y="27" width="5" height="4"/><rect x="11" y="27" width="5" height="4"/><rect x="29" y="27" width="5" height="4"/><rect x="38" y="27" width="4" height="4"/></g></svg></button>
     <button class="dock-button" type="button" data-panel="settingsPanel" aria-label="Open settings" aria-expanded="false"><span class="tooltip">SETTINGS</span>
       <svg viewBox="0 0 48 48" role="img" aria-hidden="true" shape-rendering="crispEdges"><path d="M19 3h10l2 6 5 2 5-3 6 8-4 5v6l4 5-6 8-6-3-5 2-2 6H19l-2-6-5-2-5 3-6-8 4-5v-6l-4-5 6-8 6 3 5-2z" fill="#f7f1e7" stroke="#252525" stroke-width="2"/><circle cx="24" cy="24" r="8" fill="#777" stroke="#252525" stroke-width="3"/></svg>
     </button>
@@ -497,6 +511,131 @@
         applyCustomWallpaper(null);
       });
     }
+
+
+    // --- Pong ---
+    const gamesPanel = document.getElementById('gamesPanel');
+    const pongArea = document.getElementById('pongArea');
+    const canvas = document.getElementById('pongCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const PADDLE_W = 10;
+    const PADDLE_H = 70;
+    const BALL_SIZE = 10;
+    const PLAYER_SPEED = 6;
+    const COMPUTER_SPEED = 4;
+    const WIN_SCORE = 5;
+
+    const player = { x: 20, y: 145, score: 0 };
+    const computer = { x: canvas.width - 20 - PADDLE_W, y: 145, score: 0 };
+    const ball = { x: 0, y: 0, dx: 0, dy: 0 };
+    const keys = {};
+    let pongStarted = false;
+    let pongOver = false;
+
+    function serveBall(direction) {
+      ball.x = canvas.width / 2;
+      ball.y = canvas.height / 2;
+      ball.dx = 4 * direction;
+      ball.dy = Math.random() * 6 - 3;
+    }
+
+    function keepOnScreen(paddle) {
+      paddle.y = Math.max(0, Math.min(canvas.height - PADDLE_H, paddle.y));
+    }
+
+    function moveComputer() {
+      const middle = computer.y + PADDLE_H / 2;
+
+      // ball is lower than the paddle: move down
+      if (ball.y > middle) {
+        computer.y += COMPUTER_SPEED;
+      }
+
+      // ball is higher than the paddle: move up
+      if (ball.y < middle) {
+        computer.y -= COMPUTER_SPEED;
+      }
+    }
+
+    function bounceOff(paddle) {
+      const touching =
+        ball.x < paddle.x + PADDLE_W && ball.x + BALL_SIZE > paddle.x &&
+        ball.y < paddle.y + PADDLE_H && ball.y + BALL_SIZE > paddle.y;
+      const movingToward = paddle === player ? ball.dx < 0 : ball.dx > 0;
+      if (!touching || !movingToward) return;
+      ball.dx *= -1.05; // turn around and speed up a little
+      // hitting near the edge of a paddle gives a steeper angle
+      ball.dy = (ball.y + BALL_SIZE / 2 - (paddle.y + PADDLE_H / 2)) / 7;
+    }
+
+    function updatePong() {
+      if (keys.w || keys.arrowup) player.y -= PLAYER_SPEED;
+      if (keys.s || keys.arrowdown) player.y += PLAYER_SPEED;
+      moveComputer();
+      keepOnScreen(player);
+      keepOnScreen(computer);
+
+      ball.x += ball.dx;
+      ball.y += ball.dy;
+      if (ball.y <= 0) ball.dy = Math.abs(ball.dy);
+      if (ball.y >= canvas.height - BALL_SIZE) ball.dy = -Math.abs(ball.dy);
+      bounceOff(player);
+      bounceOff(computer);
+      
+      if (ball.x < 0) { computer.score++; serveBall(-1); }
+      if (ball.x > canvas.width) { player.score++; serveBall(1); }
+      if (player.score >= WIN_SCORE || computer.score >= WIN_SCORE) pongOver = true;
+    }
+
+    function drawPong() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#55ef35';
+      ctx.fillRect(player.x, player.y, PADDLE_W, PADDLE_H);
+      ctx.fillRect(computer.x, computer.y, PADDLE_W, PADDLE_H);
+      ctx.fillRect(ball.x, ball.y, BALL_SIZE, BALL_SIZE);
+      for (let y = 0; y < canvas.height; y += 24) ctx.fillRect(canvas.width / 2 - 1, y, 2, 12);
+      ctx.font = '32px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(player.score, canvas.width / 4, 40);
+      ctx.fillText(computer.score, canvas.width * 3 / 4, 40);
+      if (pongOver) ctx.fillText(player.score > computer.score ? 'YOU WIN!' : 'COMPUTER WINS', canvas.width / 2, canvas.height / 2);
+    }
+
+    function pongLoop() {
+      // The game pauses while the Games panel is closed
+      if (gamesPanel.classList.contains('open') && !pongOver) updatePong();
+      drawPong();
+      requestAnimationFrame(pongLoop);
+    }
+
+    document.getElementById('playPong').addEventListener('click', event => {
+      event.target.blur();
+      pongArea.hidden = false;
+      player.score = computer.score = 0;
+      player.y = computer.y = 145;
+      pongOver = false;
+      serveBall(1);
+      canvas.scrollIntoView({ block: 'nearest' });
+      if (!pongStarted) {
+        pongStarted = true;
+        pongLoop();
+      }
+    });
+
+    document.addEventListener('keydown', event => {
+      const key = event.key.toLowerCase();
+      keys[key] = true;
+      // stop the arrow keys from scrolling the panel during a game
+      if (pongStarted && gamesPanel.classList.contains('open') && key.startsWith('arrow')) event.preventDefault();
+    });
+    document.addEventListener('keyup', event => { keys[event.key.toLowerCase()] = false; });
+
+    canvas.addEventListener('mousemove', event => {
+      const box = canvas.getBoundingClientRect();
+      player.y = (event.clientY - box.top) * (canvas.height / box.height) - PADDLE_H / 2;
+      keepOnScreen(player);
+    });
 
   </script>
 </body>
