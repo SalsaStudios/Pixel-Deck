@@ -140,8 +140,10 @@
     .small-note { font-size: 12px; color: #6b7280; line-height: 1.5; margin: 12px 0 0; }
     #pongArea { margin-top: 16px; text-align: center; }
     #pongCanvas { display: block; width: 100%; max-width: 600px; margin: 0 auto; background: #111; border-radius: 6px; }
-    #pongArea:fullscreen { margin: 0; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-    #pongArea:fullscreen #pongCanvas { width: min(100vw, calc((100vh - 60px) * 600 / 360)); max-width: none; }
+    #pongArea:fullscreen { margin: 0; background: #111; }
+    #pongArea:fullscreen #pongCanvas { width: 100vw; height: 100vh; max-width: none; border-radius: 0; }
+    #pongArea:fullscreen > div { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); white-space: nowrap; }
+    #pongArea:fullscreen #pongCanvas.playing { cursor: none; }
     @media (max-width: 560px) {
       .dock { height: 80px; } .dock-items { gap: 15px; } .dock-button { width: 52px; height: 54px; }
       .dock-button svg { width: 41px; height: 41px; } .dock-button.alien-button svg { width: 52px; }
@@ -538,6 +540,7 @@
     const keys = {};
     let pongStarted = false;
     let pongOver = false;
+    let pongWaiting = true; // true until the player clicks the game
 
     function serveBall(direction) {
       ball.x = canvas.width / 2;
@@ -592,10 +595,15 @@
       
       if (ball.x < 0) { computer.score++; serveBall(-1); }
       if (ball.x > canvas.width) { player.score++; serveBall(1); }
-      if (player.score >= WIN_SCORE || computer.score >= WIN_SCORE) pongOver = true;
+      if (player.score >= WIN_SCORE || computer.score >= WIN_SCORE) {
+        pongOver = true;
+        player.y = computer.y = (canvas.height - PADDLE_H) / 2; // back to the middle
+      }
     }
 
     function drawPong() {
+      // the pointer is only hidden while a round is being played
+      canvas.classList.toggle('playing', !pongOver && !pongWaiting);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.fillStyle = '#55ef35';
       ctx.fillRect(player.x, player.y, PADDLE_W, PADDLE_H);
@@ -606,12 +614,13 @@
       ctx.textAlign = 'center';
       ctx.fillText(player.score, canvas.width / 4, 40);
       ctx.fillText(computer.score, canvas.width * 3 / 4, 40);
+      if (pongWaiting) ctx.fillText('CLICK TO START', canvas.width / 2, canvas.height / 2 - 30);
       if (pongOver) ctx.fillText(player.score > computer.score ? 'YOU WIN!' : 'COMPUTER WINS', canvas.width / 2, canvas.height / 2);
     }
 
     function pongLoop() {
       // The game pauses while the Games panel is closed
-      if (gamesPanel.classList.contains('open') && !pongOver) updatePong();
+      if (gamesPanel.classList.contains('open') && !pongOver && !pongWaiting) updatePong();
       drawPong();
       requestAnimationFrame(pongLoop);
     }
@@ -622,6 +631,7 @@
       player.score = computer.score = 0;
       player.y = computer.y = 145;
       pongOver = false;
+      pongWaiting = true;
       serveBall(1);
       canvas.scrollIntoView({ block: 'nearest' });
       if (!pongStarted) {
@@ -635,6 +645,17 @@
       event.currentTarget.blur();
       document.getElementById('playPong').click();
     });
+
+    // In full screen, make the game board the same shape as the screen
+    function resizeBoard() {
+      const full = document.fullscreenElement === pongArea;
+      const newWidth = full ? Math.round(canvas.height * window.innerWidth / window.innerHeight) : 600;
+      ball.x *= newWidth / canvas.width;
+      canvas.width = newWidth;
+      computer.x = newWidth - 20 - PADDLE_W;
+    }
+    document.addEventListener('fullscreenchange', resizeBoard);
+    window.addEventListener('resize', resizeBoard);
 
     document.getElementById('pongFullscreen').addEventListener('click', event => {
       event.currentTarget.blur();
@@ -650,7 +671,10 @@
     });
     document.addEventListener('keyup', event => { keys[event.key.toLowerCase()] = false; });
 
+    canvas.addEventListener('click', () => { pongWaiting = false; });
+
     canvas.addEventListener('mousemove', event => {
+      if (pongOver) return; // paddles stay locked after someone wins
       const box = canvas.getBoundingClientRect();
       player.y = (event.clientY - box.top) * (canvas.height / box.height) - PADDLE_H / 2;
       keepOnScreen(player);
