@@ -145,7 +145,11 @@
     #pongArea:fullscreen > div { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); white-space: nowrap; }
     #pongArea:fullscreen #pongCanvas.playing { cursor: none; }
     #tetrisArea { margin-top: 16px; text-align: center; }
-    #tetrisCanvas { display: block; height: min(48vh, 480px); margin: 8px auto 0; background: #111; border-radius: 6px; }
+    #tetrisCanvas { display: block; height: min(48vh, 480px); background: #111; border-radius: 6px; }
+    .tetris-row { display: flex; justify-content: center; align-items: flex-start; gap: 16px; margin-top: 8px; }
+    #nextCanvas { display: block; width: 96px; background: #111; border-radius: 6px; }
+    #tetrisArea:fullscreen { margin: 0; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    #tetrisArea:fullscreen #tetrisCanvas { height: calc(100vh - 100px); }
     @media (max-width: 560px) {
       .dock { height: 80px; } .dock-items { gap: 15px; } .dock-button { width: 52px; height: 54px; }
       .dock-button svg { width: 41px; height: 41px; } .dock-button.alien-button svg { width: 52px; }
@@ -241,7 +245,17 @@
     </div>
     <div id="tetrisArea" hidden>
       <div>Score: <strong id="tetrisScore">0</strong></div>
-      <canvas id="tetrisCanvas" width="240" height="480" aria-label="Tetris game"></canvas>
+      <div style="margin-top: 8px;">
+        <button class="action-button" id="tetrisRestart" type="button">↻ Restart</button>
+        <button class="action-button" id="tetrisFullscreen" type="button">⛶ Full screen</button>
+      </div>
+      <div class="tetris-row">
+        <canvas id="tetrisCanvas" width="240" height="480" aria-label="Tetris game"></canvas>
+        <div>
+          <div>Next</div>
+          <canvas id="nextCanvas" width="96" height="96" aria-label="Next block"></canvas>
+        </div>
+      </div>
     </div>
     <div id="pongArea" hidden>
       <div>
@@ -715,6 +729,9 @@
 
     let board = [];
     let piece = null;
+    let nextShape = null;
+    const nextCanvas = document.getElementById('nextCanvas');
+    const nctx = nextCanvas.getContext('2d');
     let tetrisScore = 0;
     let tetrisOver = false;
     let tetrisStarted = false;
@@ -731,8 +748,25 @@
       ));
     }
 
+    function randomShape() {
+      return SHAPES[Math.floor(Math.random() * SHAPES.length)];
+    }
+
+    // show the coming block in the middle of the small canvas
+    function drawNext() {
+      nctx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+      nctx.fillStyle = nextShape.color;
+      const left = (nextCanvas.width - nextShape.cells[0].length * 20) / 2;
+      const top = (nextCanvas.height - nextShape.cells.length * 20) / 2;
+      nextShape.cells.forEach((row, r) => row.forEach((filled, c) => {
+        if (filled) nctx.fillRect(left + c * 20 + 1, top + r * 20 + 1, 18, 18);
+      }));
+    }
+
     function newPiece() {
-      const shape = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+      const shape = nextShape;
+      nextShape = randomShape();
+      drawNext();
       piece = { cells: shape.cells, color: shape.color, x: 3, y: 0 };
       if (collides(piece.cells, piece.x, piece.y)) tetrisOver = true;
     }
@@ -817,12 +851,24 @@
       tetrisScore = 0;
       tetrisOver = false;
       lastDrop = performance.now();
+      nextShape = randomShape();
       newPiece();
       tetrisCanvas.scrollIntoView({ block: 'nearest' });
       if (!tetrisStarted) {
         tetrisStarted = true;
         requestAnimationFrame(tetrisLoop);
       }
+    });
+
+    document.getElementById('tetrisRestart').addEventListener('click', event => {
+      event.currentTarget.blur();
+      document.getElementById('playTetris').click();
+    });
+
+    document.getElementById('tetrisFullscreen').addEventListener('click', event => {
+      event.currentTarget.blur();
+      if (document.fullscreenElement) document.exitFullscreen();
+      else tetrisArea.requestFullscreen();
     });
 
     document.addEventListener('keydown', event => {
