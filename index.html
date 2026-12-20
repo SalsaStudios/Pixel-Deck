@@ -148,7 +148,7 @@
     #tetrisCanvas { display: block; height: min(48vh, 480px); background: #111; border-radius: 6px; }
     .tetris-row { display: flex; justify-content: center; align-items: flex-start; gap: 16px; margin-top: 8px; }
     #nextCanvas { display: block; width: 96px; background: #111; border-radius: 6px; }
-    #tetrisArea:fullscreen { margin: 0; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    #tetrisArea:fullscreen { margin: 0; background: #050505; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; }
     #tetrisArea:fullscreen #tetrisCanvas { height: calc(100vh - 100px); }
     @media (max-width: 560px) {
       .dock { height: 80px; } .dock-items { gap: 15px; } .dock-button { width: 52px; height: 54px; }
@@ -715,7 +715,8 @@
     const COLS = 10;
     const ROWS = 20;
     const CELL = 24;
-    const DROP_TIME = 500; // milliseconds between drops
+    const START_DROP_TIME = 500; // milliseconds between drops at score 0
+    const FASTEST_DROP_TIME = 100; // never drop quicker than this
 
     const SHAPES = [
       { color: '#22d3ee', cells: [[1, 1, 1, 1]] },
@@ -834,8 +835,13 @@
       return gamesPanel.classList.contains('open') && !tetrisArea.hidden && !tetrisOver;
     }
 
+    // a higher score means less waiting between drops
+    function dropTime() {
+      return Math.max(FASTEST_DROP_TIME, START_DROP_TIME - tetrisScore * 0.4);
+    }
+
     function tetrisLoop(time) {
-      if (tetrisActive() && time - lastDrop > DROP_TIME) {
+      if (tetrisActive() && time - lastDrop > dropTime()) {
         dropPiece();
         lastDrop = time;
       }
